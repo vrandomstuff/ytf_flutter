@@ -1,6 +1,6 @@
 {
-    "name": "Safe YT",
-    "short_name": "Safe YT",
+    "name": "ytf-flutter",
+    "short_name": "ytf-flutter",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

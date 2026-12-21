@@ -1,22 +1,28 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
-import 'package:safe_yt_flutter/config.dart';
+import 'package:ytf_flutter/api.dart';
+import 'package:ytf_flutter/ytfCore.g.dart' as ytf;
+import 'dart:ffi' as ffi;
 
 class VideoPlayerScreen extends StatefulWidget {
-  const VideoPlayerScreen({required this.videoId, super.key});
+  const VideoPlayerScreen({required this.ctx, required this.videoId, super.key});
 
-  final String? videoId;
+  final String videoId;
+  final ffi.Pointer<ytf.YtfContext> ctx;
 
   @override
   State<VideoPlayerScreen> createState() => _VideoPlayerScreenState();
 }
 
 class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
-  final Config _config = Config();
-  Future<String?> get apiBaseUrl async => await _config.getApiUrl();
+  final Api _api = Api();
   Player? _player;
   VideoController? _controller;
+  File? _playlistFile;
+  String? _error;
 
   @override
   void initState() {
@@ -25,22 +31,56 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   }
 
   Future<void> _initializeVideoPlayer() async {
-    final apiUrl = await apiBaseUrl;
-    if (apiUrl != null && widget.videoId != null) {
-      final videoUrl = '$apiUrl/m3u8/${widget.videoId}';
+    try {
+      final playlist = _api.getM3u8Playlist(widget.ctx, widget.videoId);
+      if (playlist == null) {
+        if (!mounted) return;
+        setState(() {
+          _error = 'Could not load video.';
+        });
+        return;
+      }
+
+      final tempDir = await Directory.systemTemp.createTemp('ytf_');
+      final playlistFile = File('${tempDir.path}/${_safeFileName(widget.videoId)}.m3u8');
+      await playlistFile.writeAsString(playlist);
+
       final player = Player();
       final controller = VideoController(player);
       if (!mounted) {
         await player.dispose();
+        await _deleteTempFile(playlistFile);
         return;
       }
       setState(() {
+        _playlistFile = playlistFile;
         _player = player;
         _controller = controller;
       });
-      await player.open(Media(videoUrl));
-    } else {
-      throw FlutterError('API URL or Video ID is null');
+      await player.open(Media(playlistFile.path));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Could not load video.';
+      });
+    }
+  }
+
+  String _safeFileName(String value) {
+    return value.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+  }
+
+  Future<void> _deleteTempFile(File file) async {
+    try {
+      final dir = file.parent;
+      if (await file.exists()) {
+        await file.delete();
+      }
+      if (await dir.exists()) {
+        await dir.delete();
+      }
+    } catch (_) {
+      // Best-effort cleanup.
     }
   }
 
@@ -49,15 +89,26 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     final controller = _controller;
     return Scaffold(
       appBar: AppBar(),
-      body: controller != null
-          ? Video(controller: controller)
-          : const Center(child: CircularProgressIndicator()),
+      body: _error != null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(_error!, textAlign: TextAlign.center),
+              ),
+            )
+          : controller != null
+              ? Video(controller: controller)
+              : const Center(child: CircularProgressIndicator()),
     );
   }
 
   @override
   void dispose() {
     _player?.dispose();
+    final playlistFile = _playlistFile;
+    if (playlistFile != null) {
+      _deleteTempFile(playlistFile);
+    }
     super.dispose();
   }
 }

@@ -5,10 +5,10 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = Safe YT
+PRODUCT_NAME = ytf-flutter
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = io.github.vtf6259.safe_yt_flutter
+PRODUCT_BUNDLE_IDENTIFIER = io.github.vtf6259.ytf-flutter
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 com.example. All rights reserved.

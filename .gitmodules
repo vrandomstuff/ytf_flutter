@@ -1,0 +1,3 @@
+[submodule "submodules/ytf-rocket"]
+	path = submodules/ytf-rocket
+	url = https://github.com/vrandomstuff/ytf-rocket.git

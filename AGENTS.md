@@ -1,67 +1,61 @@
 ## PERMISSION RULES — READ FIRST
 
-- **NEVER EVER edit, create, overwrite, or delete any file without explicit permission from the user.** Answering a question or describing a change does NOT authorize implementing it — ask first, wait for a yes.
+- **NEVER EVER edit, create, overwrite, or delete any file without explicit permission from the user.** Describing a change does NOT authorize implementing it — ask first, wait for a yes.
 - This includes "harmless" operations that modify files: git commands that touch files (`git checkout --`, `git restore`, `git stash`), etc.
 - Your user is the owner of all of the files they have the final say no matter what.
 - You may not ever modify this yourself.
 
-# safe_yt_flutter
+# ytf_flutter
 
-Flutter client for [safe-yt-viewer](https://github.com/vrandomstuff/safe-yt-viewer).
-Upstream API contract (read it before touching `lib/api.dart`):
-https://raw.githubusercontent.com/vrandomstuff/safe-yt-viewer/refs/heads/master/API.md
+WIP Flutter client built around the Rust `ytf-core` library from the `ytf-rocket` submodule. The codebase is mid-migration away from the old `safe-yt-viewer` HTTP client; some files are leftover/stubbed and do not match the original app flow. When docs/code disagree, trust the actual code and the user's direction.
+
+- Package name: `ytf_flutter` (`pubspec.yaml`); imports use `package:ytf_flutter/...`.
+- Submodule: `submodules/ytf-rocket` (`https://github.com/vrandomstuff/ytf-rocket.git`). Core/server details live in `submodules/ytf-rocket/AGENTS.md`.
 
 ## Commands
-- `flutter pub get` — after editing `pubspec.yaml`
-- `flutter analyze` — **the only quality gate.** CI does not run it (see CI below), so run it yourself before calling work done.
-- `flutter run` — needs a reachable backend URL typed into the in-app prompt. Nothing is configured via `.env` or a build flag.
-- There is no `test/` directory and none is tracked. `flutter test` exits 1 with `Test directory "test" not found`. Do not add a test step to CI without first writing tests.
+- `flutter pub get` — after editing `pubspec.yaml`.
+- `flutter analyze` — **only quality gate.** CI does not run it; run it before calling work done.
+- `flutter run` — launches the app. Startup creates a `YtfContext` via FFI (`ytfContextNew`) and throws if it is null; native `ytf-core` symbols must be loadable for the target platform (FFI is WIP/platform-specific).
+- No `test/` directory. `flutter test` fails with "Test directory \"test\" not found"; do not add a test step to CI without real tests.
 
-Toolchain: Dart `^3.13.5`, Flutter `3.47.6` (CI pins this), AGP 9.1.0, Kotlin 2.4.0, Java 17.
+Toolchain: Dart `^3.13.5` (Flutter), `media_kit` for playback. CI pins Flutter `3.47.6` (stable).
 
-## API base URL — the easiest thing to get wrong
-- The user-entered base URL **must end in `/api`**, and that is by design: the same server also hosts a web app, so every client route lives under `/api`. Do **not** prepend `/api` inside `lib/api.dart` to "fix" the mismatch — the user supplies it.
-- `Api.getVideos` builds `"<base>/$route?page=N"` with `route` defaulting to `"videos"` (`"pins"` on the pins screen), so entering `http://host:3000` requests `http://host:3000/videos` — but the server only serves `/api/videos`. The origin alone yields a bare "Could not load videos from …".
-- The URL is typed into `ApiUrlPrompt` on first launch and persisted in SharedPreferences under `api_url`. There is no env file, build flag, or default; clearing app data resets it. `_saveApiUrl` only strips trailing slashes.
-- Routes the client touches: `videos`, `pins`, `POST watch/{id}`, `m3u8/{id}`. The server also exposes `search`, `channel`, `getAvatar/{id}/{secret}`, `reCache/{id}/{secret}` — none are wired up.
-- `m3u8/{id}` playlist segment URIs come back **root-relative** (`/api/m3u8/...`), so they resolve against the origin, not the base URL. The first request spawns `yt-dlp` server-side and can take seconds.
+## FFI / ytf-core
+- Bindings: `lib/ytfCore.g.dart` (generated, `package:ffigen`, `@ffi.Native` process-symbol lookup — do not hand-edit).
+- Regenerate bindings: `dart run tool/ffigen.dart` (reads `submodules/ytf-rocket/crates/ytf-core/include/ytfCore.h`; submodule must be present).
+- `lib/main.dart` creates the context and passes `Pointer<YtfContext>` down the widget tree.
+- `lib/api.dart` is a thin FFI wrapper: `ytfSearch` -> JSON string -> `VideoItem` list; `getM3u8Playlist` -> playlist string. Both return `null` when the native call returns null.
 
-## Known sharp edges in `lib/`
-- `Api.getVideos` returns `null` for both "no base URL configured" and "non-200 status" — the UI cannot tell the two apart.
-- No `try`/`catch` anywhere around the `http` calls. A connection failure throws an unhandled async error and leaves the loading spinner up forever.
-- `POST /watch/{id}` is **not idempotent** server-side; `VideoEntry` fires one on every tap, so a double-tap records twice.
-- The server returns a **bare JSON array** with no wrapper and no total count, so there is no end-of-list signal. `_loadMore` just keeps incrementing `_page`.
-- `_AppHomeState._fetchVideos` / `_buildBody` and `_ViewPinsState._fetchVideos` / `_buildBody` are near-duplicates. Change one, check the other. `ViewPins` does **not** check for a configured URL, so with none set it just renders the generic error.
-- `_VideoPlayerScreenState._initializeVideoPlayer` throws `FlutterError` when the URL or video id is missing, rather than showing an error state.
+## Layout / current flow
+- `lib/main.dart` — `App` -> `AppHome` (search bar) -> `SearchResults` (calls `Api.ytSearch`, renders `VideoList`).
+- `lib/api.dart` — `VideoItem` + FFI search/playlist calls.
+- `lib/video_list.dart` / `lib/video.dart` — grid of video cards; tap opens `VideoPlayerScreen`.
+- `lib/video_player_screen.dart` — fetches an m3u8 playlist via FFI (`Api.getM3u8Playlist`), writes it to a temp `.m3u8` file, and plays it with `media_kit`. Still WIP.
+- `lib/config.dart` — leftover SharedPreferences `api_url` store; currently unreferenced dead code.
+- `lib/ytfCore.g.dart` — generated bindings.
 
-## Layout
-- `lib/main.dart` — `App` → `AppHome`; also `ViewPins` (pushed from the app bar pin icon) and `ApiUrlPrompt`.
-- `lib/api.dart` — `Api` (reads the base URL from `Config` via `package:http`) plus `VideoItem.fromJson`.
-- `lib/config.dart` — `Config`, a thin `SharedPreferencesAsync` wrapper keyed `api_url`.
-- `lib/video_list.dart` — `VideoList`: a `Wrap` grid of `VideoEntry` cards plus a "load more" button.
-- `lib/video.dart` — `VideoEntry` card; tap → `postWatch` then push `VideoPlayerScreen`.
-- `lib/video_player_screen.dart` — plays `<base>/m3u8/{id}` with `media_kit` + `media_kit_video`.
-- No routing framework, no state management, no DI — widgets instantiate `Api`/`Config` directly. Follow that plain-Widget style.
+## WIP / dead-reference notes
+- Do not reintroduce the old safe-yt-viewer `/api` base-URL prompt/model as "the" design unless the task asks for it; the active direction is FFI via `ytf-core`.
+- `http` and `shared_preferences` remain in `pubspec.yaml` as legacy leftovers (`config.dart` uses `shared_preferences` but is unreferenced; no `package:http` imports in `lib/`).
+- `README.md` is stale (still describes the old `safe_yt_flutter` / safe-yt-viewer client).
 
-## Conventions that look wrong but are not
-- **Dart 3.12 private named parameters.** `VideoEntry({required this._video})` is *called* as `VideoEntry(video: …)`; `VideoList({required this._videos, required this._loadMore})` as `VideoList(videos: …, loadMore: …)`. The underscore is stripped at the call site — renaming either side breaks it.
-- `VideoList._loadMore` is typed `dynamic`, so the callback is unchecked at the call site.
-- Each `VideoEntry` constructs its own `Api` (→ own `Config` → own `SharedPreferencesAsync`); so do `_AppHomeState` and `_ViewPinsState`. Adding cards multiplies those instances.
+## Conventions / gotchas
+- Dart private named parameters keep their underscore in the name: e.g. `VideoEntry` takes `required this._video` but is called as `VideoEntry(video: ...)`; `VideoList` takes `_videos`/`_loadMore` but is called as `VideoList(videos: ..., loadMore: ...)`.
+- `VideoList._loadMore` is typed `dynamic` (unchecked at call site).
+- No routing framework/state management/DI; widgets construct dependencies directly. Follow the existing plain-Widget style.
+- `analysis_options.yaml` excludes platform dirs (`android/ios/web/windows/macos/linux/build`), so `flutter analyze` covers `lib/` (and Dart tool code) only.
 
-## Platform config
-- Android ships `usesCleartextTraffic="true"`; iOS ships `NSAppTransportSecurity/NSAllowsArbitraryLoads`. Both exist so the app can reach an `http://` LAN backend — don't remove them.
-- Android release builds are signed with the **debug** key (`android/app/build.gradle.kts`); no real signing config exists yet.
-- `analysis_options.yaml` excludes every platform directory, so only `lib/` is ever analyzed.
-- `.metadata` lists `lib/main.dart` and `ios/Runner.xcodeproj/project.pbxproj` as `unmanaged_files` — `flutter migrate` will not touch them.
-
-## App identity
-Display name is "Safe YT"; application/bundle ID is `io.github.vtf6259.safe_yt_flutter` on all six platforms. Changing either means editing each platform separately — Android `build.gradle.kts` (`namespace` + `applicationId`), `AndroidManifest.xml` (`android:label`), and `MainActivity.kt`'s package **and its directory path**; iOS `Info.plist` + `project.pbxproj`; macOS `Configs/AppInfo.xcconfig` (`PRODUCT_NAME`, `PRODUCT_BUNDLE_IDENTIFIER`); Linux `CMakeLists.txt` `APPLICATION_ID` + `my_application.cc`; Windows `Runner.rc` + `main.cpp`; Web `index.html` + `manifest.json`.
-
-Do **not** change `name:` in `pubspec.yaml` from `safe_yt_flutter` — every `package:safe_yt_flutter/...` import depends on it.
+## Platform / identity
+- Display name: `ytf-flutter` (Android manifest label, iOS `CFBundleDisplayName`/`CFBundleName`, Linux GTK window title, macOS `PRODUCT_NAME`, Windows window title + Runner.rc `FileDescription`/`ProductName`, web title/manifest).
+- App/bundle ID: `io.github.vtf6259.ytf-flutter` on iOS/macOS/Linux; Android uses `io.github.vtf6259.ytf_flutter` (underscore) for `namespace`/`applicationId` and the Kotlin package/path because Java/Kotlin package segments cannot contain `-`.
+- Binary/executable name: `ytf_flutter` (Linux/Windows CMake `BINARY_NAME`; Windows `project()` + Runner.rc `InternalName`/`OriginalFilename`; macOS pbxproj/scheme product refs). macOS `PRODUCT_NAME` is the display name, not the binary name.
+- Renaming means coordinated edits per platform (Android namespace/applicationId + MainActivity package+path; iOS/macOS bundle IDs; Linux `APPLICATION_ID`; Windows binary/version resource fields; macOS pbxproj/scheme/product refs).
+- Android allows cleartext traffic (`usesCleartextTraffic="true"`); iOS allows arbitrary loads (`NSAllowsArbitraryLoads`). Keep unless the networking model changes deliberately.
+- Android release builds are signed with the debug key (`android/app/build.gradle.kts`); no real signing config.
+- `.metadata` marks `lib/main.dart` and `ios/Runner.xcodeproj/project.pbxproj` as `unmanaged_files`.
 
 ## CI
-`.github/workflows/build.yml` — on push/PR to `master` and `workflow_dispatch`, matrix of:
-- Android (ubuntu-latest): `flutter build apk --release` → `build/app/outputs/flutter-apk/app-release.apk`
-- iOS (macos-latest): `flutter build ios --release --no-codesign`, then `ditto` → `build/ios/ipa/Runner.ipa`
-
-Steps are `flutter pub get` + build, nothing else. There is **no** analyze or test step, so lint and test regressions reach `master` silently.
+`.github/workflows/build.yml` (push/PR to `master`, `workflow_dispatch`): `flutter pub get` + build only.
+- Android (ubuntu-latest): `flutter build apk --release` -> `build/app/outputs/flutter-apk/app-release.apk`
+- iOS (macos-latest): `flutter build ios --release --no-codesign`, packaged to `build/ios/ipa/safe_yt.ipa` (artifact name still `safe_yt.ipa` in workflow)
+No analyze/test step.

@@ -1,22 +1,21 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:safe_yt_flutter/api.dart';
-import 'package:safe_yt_flutter/video_player_screen.dart';
+import 'package:ytf_flutter/api.dart';
+import 'package:ytf_flutter/video_player_screen.dart';
+import 'package:ytf_flutter/ytfCore.g.dart' as ytf;
+import 'dart:ffi' as ffi;
 
 class VideoEntry extends StatelessWidget {
-  VideoEntry({required this._video, super.key});
+  const VideoEntry({required this.ctx, required this._video, super.key});
 
   final VideoItem _video;
-  final Api _api = Api();
-
-  Future<void> _playVideo(BuildContext context) async {
-
-    await _api.postWatch(_video.id);
+  final ffi.Pointer<ytf.YtfContext> ctx;
+  
+  void _playVideo(BuildContext context) {
     Navigator.push(
-      // ignore: use_build_context_synchronously
       context,
       MaterialPageRoute(
-        builder: (context) => VideoPlayerScreen(videoId: _video.id),
+        builder: (context) => VideoPlayerScreen(ctx: ctx, videoId: _video.id),
       ),
     );
   }
@@ -66,32 +65,6 @@ class VideoEntry extends StatelessWidget {
                ),
             Row(
               children: [
-                Tooltip(
-                  message:_video.channelName,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(50), // Circular border radius
-                    child: Container(
-                      width: 50,
-                      height: 50,
-                      color: Colors.transparent, // Background color
-                      child: Semantics(
-                        label: _video.channelName, // Alternative text
-                        image: true,
-                         child: CachedNetworkImage(
-                           imageUrl: _video.channelAvatar,
-                           fit: BoxFit.cover,
-                           fadeInDuration: Duration.zero,
-                           fadeOutDuration: Duration.zero,
-                           errorWidget: (context, url, error) => Container(
-                             width: 50,
-                             height: 50,
-                             color: Colors.grey[800],
-                           ),
-                         ),
-                      ),
-                    ),
-                  ),
-                ),
                 Text(_video.channelName, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),)
               ],
              )
