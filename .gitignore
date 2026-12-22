@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# ytf-core build artifacts (copied from submodules/ytf-rocket/target/)
+/android/app/src/main/jniLibs/
+/ios/ytfcore/

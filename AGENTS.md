@@ -4,6 +4,8 @@
 - This includes "harmless" operations that modify files: git commands that touch files (`git checkout --`, `git restore`, `git stash`), etc.
 - Your user is the owner of all of the files they have the final say no matter what.
 - You may not ever modify this yourself.
+- If the user says `Go!` after a plan is agreed and is no longer in Plan mode, treat that as explicit permission to edit only the files named in that plan.
+- `AGENTS.md` is always in scope for edits, except this `PERMISSION RULES` section (do not add, remove, or reword it unless the user explicitly targets it).
 
 # ytf_flutter
 
@@ -25,6 +27,7 @@ Toolchain: Dart `^3.13.5` (Flutter), `media_kit` for playback. CI pins Flutter `
 - Regenerate bindings: `dart run tool/ffigen.dart` (reads `submodules/ytf-rocket/crates/ytf-core/include/ytfCore.h`; submodule must be present).
 - `lib/main.dart` creates the context and passes `Pointer<YtfContext>` down the widget tree.
 - `lib/api.dart` is a thin FFI wrapper: `ytfSearch` -> JSON string -> `VideoItem` list; `getM3u8Playlist` -> playlist string. Both return `null` when the native call returns null.
+- Linking (process-symbol lookup): Android loads `libytf_core` via `System.loadLibrary` in `MainActivity.kt` (expects `android/app/src/main/jniLibs/arm64-v8a/libytf_core.so`); iOS force-loads `ios/ytfcore/libytf_core.a` via `ios/Flutter/{Debug,Release}.xcconfig`. Copied build artifacts are gitignored.
 
 ## Layout / current flow
 - `lib/main.dart` — `App` -> `AppHome` (search bar) -> `SearchResults` (calls `Api.ytSearch`, renders `VideoList`).
@@ -55,7 +58,8 @@ Toolchain: Dart `^3.13.5` (Flutter), `media_kit` for playback. CI pins Flutter `
 - `.metadata` marks `lib/main.dart` and `ios/Runner.xcodeproj/project.pbxproj` as `unmanaged_files`.
 
 ## CI
-`.github/workflows/build.yml` (push/PR to `master`, `workflow_dispatch`): `flutter pub get` + build only.
-- Android (ubuntu-latest): `flutter build apk --release` -> `build/app/outputs/flutter-apk/app-release.apk`
-- iOS (macos-latest): `flutter build ios --release --no-codesign`, packaged to `build/ios/ipa/safe_yt.ipa` (artifact name still `safe_yt.ipa` in workflow)
-No analyze/test step.
+`.github/workflows/build.yml` (push/PR to `master`, `workflow_dispatch`); no analyze/test step.
+- Checks out submodules (`submodules/ytf-rocket` required) and builds `ytf-core` (`cargo build -p ytf-core --lib --release --target <triple>`) before the Flutter build.
+- Android (ubuntu-latest, `aarch64-linux-android`): sets NDK clang/ar/linker env vars (API 21) from `$ANDROID_NDK_HOME`; copies `libytf_core.so` to `android/app/src/main/jniLibs/arm64-v8a/`; then `flutter build apk --release` -> `build/app/outputs/flutter-apk/app-release.apk`.
+- iOS (macos-latest, `aarch64-apple-ios`): sets `IPHONEOS_DEPLOYMENT_TARGET=18.0` (load-bearing for C deps; see `submodules/ytf-rocket/AGENTS.md`); copies `libytf_core.a` to `ios/ytfcore/`; then `flutter build ios --release --no-codesign`, packaged to `build/ios/ipa/safe_yt.ipa` (artifact name still `safe_yt.ipa`).
+- Native lib targets are arm64-only (Android arm64-v8a / iOS device); other ABIs/simulator not wired.

@@ -19,14 +19,58 @@ jobs:
             os: ubuntu-latest
             artifact: app-release.apk
             output: build/app/outputs/flutter-apk/app-release.apk
+            rust_target: aarch64-linux-android
           - platform: ios
             os: macos-latest
             artifact: safe_yt.ipa
             output: build/ios/ipa/safe_yt.ipa
+            rust_target: aarch64-apple-ios
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: submodules/ytf-rocket
+
+      - name: Set up Android NDK linker
+        if: matrix.platform == 'android'
+        shell: bash
+        run: |
+          NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          echo "CC_aarch64_linux_android=$NDK_BIN/aarch64-linux-android21-clang" >> "$GITHUB_ENV"
+          echo "CXX_aarch64_linux_android=$NDK_BIN/aarch64-linux-android21-clang++" >> "$GITHUB_ENV"
+          echo "AR_aarch64_linux_android=$NDK_BIN/llvm-ar" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$NDK_BIN/aarch64-linux-android21-clang" >> "$GITHUB_ENV"
+
+      - name: Build ytf-core
+        working-directory: submodules/ytf-rocket
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+        run: cargo build -p ytf-core --lib --release --target ${{ matrix.rust_target }}
+
+      - name: Copy ytf-core (Android)
+        if: matrix.platform == 'android'
+        shell: bash
+        run: |
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          cp submodules/ytf-rocket/target/aarch64-linux-android/release/libytf_core.so android/app/src/main/jniLibs/arm64-v8a/
+
+      - name: Copy ytf-core (iOS)
+        if: matrix.platform == 'ios'
+        shell: bash
+        run: |
+          mkdir -p ios/ytfcore
+          cp submodules/ytf-rocket/target/aarch64-apple-ios/release/libytf_core.a ios/ytfcore/
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2

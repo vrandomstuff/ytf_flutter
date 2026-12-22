@@ -1,1 +1,4 @@
 #include "Generated.xcconfig"
+
+LIBRARY_SEARCH_PATHS = $(inherited) $(PROJECT_DIR)/ytfcore
+OTHER_LDFLAGS = $(inherited) -force_load $(PROJECT_DIR)/ytfcore/libytf_core.a
