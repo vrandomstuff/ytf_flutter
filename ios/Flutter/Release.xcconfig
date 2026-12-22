@@ -1,5 +1,5 @@
 #include "Generated.xcconfig"
 
 LIBRARY_SEARCH_PATHS = $(inherited) $(PROJECT_DIR)/ytfcore
-OTHER_LDFLAGS = $(inherited) -force_load $(PROJECT_DIR)/ytfcore/libytf_core.a
+OTHER_LDFLAGS = $(inherited) -force_load $(PROJECT_DIR)/ytfcore/libytf_core.a -Wl,-exported_symbol,_ytfBytesFree -Wl,-exported_symbol,_ytfChannelMetadata -Wl,-exported_symbol,_ytfContextFree -Wl,-exported_symbol,_ytfContextNew -Wl,-exported_symbol,_ytfCorsTokenNew -Wl,-exported_symbol,_ytfCorsTokenVerify -Wl,-exported_symbol,_ytfDefaultChannelAvatarUrl -Wl,-exported_symbol,_ytfGenerateCorsUrl -Wl,-exported_symbol,_ytfGetM3u8 -Wl,-exported_symbol,_ytfGetM3u8Playlist -Wl,-exported_symbol,_ytfRewriteUrls -Wl,-exported_symbol,_ytfSearch -Wl,-exported_symbol,_ytfStatusCodeFromName -Wl,-exported_symbol,_ytfStringFree
 STRIP_STYLE = non-global
