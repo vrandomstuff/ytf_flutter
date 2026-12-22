@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:ytf_flutter/api.dart';
 import 'package:ytf_flutter/video.dart';
-import 'package:ytf_flutter/ytfCore.g.dart' as ytf;
+import 'package:ytf_flutter/ytfCore.g.dart' as ytf_ffi;
 import 'dart:ffi' as ffi;
 
 class VideoList extends StatelessWidget {
@@ -9,11 +9,13 @@ class VideoList extends StatelessWidget {
     super.key,
     required this._videos,
     required this._loadMore,
-    required this.ctx
+    required this.ytf,
+    required this.ctx,
   });
   
   final List<VideoItem> _videos;
-  final ffi.Pointer<ytf.YtfContext> ctx;
+  final ytf_ffi.YtfCore ytf;
+  final ffi.Pointer<ytf_ffi.YtfContext> ctx;
   
   final dynamic _loadMore;
 
@@ -29,7 +31,9 @@ class VideoList extends StatelessWidget {
               spacing: 10,
               runSpacing: 10,
               alignment: WrapAlignment.center,
-              children: _videos.map((video) => VideoEntry(ctx: ctx, video: video)).toList(),
+              children: _videos
+                  .map((video) => VideoEntry(ytf: ytf, ctx: ctx, video: video))
+                  .toList(),
             ),
           ),
     

@@ -2,20 +2,30 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:ytf_flutter/api.dart';
 import 'package:ytf_flutter/video_player_screen.dart';
-import 'package:ytf_flutter/ytfCore.g.dart' as ytf;
+import 'package:ytf_flutter/ytfCore.g.dart' as ytf_ffi;
 import 'dart:ffi' as ffi;
 
 class VideoEntry extends StatelessWidget {
-  const VideoEntry({required this.ctx, required this._video, super.key});
+  const VideoEntry({
+    required this.ytf,
+    required this.ctx,
+    required this._video,
+    super.key,
+  });
 
+  final ytf_ffi.YtfCore ytf;
   final VideoItem _video;
-  final ffi.Pointer<ytf.YtfContext> ctx;
+  final ffi.Pointer<ytf_ffi.YtfContext> ctx;
   
   void _playVideo(BuildContext context) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => VideoPlayerScreen(ctx: ctx, videoId: _video.id),
+        builder: (context) => VideoPlayerScreen(
+          ytf: ytf,
+          ctx: ctx,
+          videoId: _video.id,
+        ),
       ),
     );
   }

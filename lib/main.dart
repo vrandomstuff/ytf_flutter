@@ -1,26 +1,46 @@
 import 'dart:ffi' as ffi;
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:ytf_flutter/api.dart';
 import 'package:ytf_flutter/video_list.dart';
-import 'package:ytf_flutter/ytfCore.g.dart' as ytf;
+import 'package:ytf_flutter/ytfCore.g.dart' as ytf_ffi;
+
+ffi.DynamicLibrary _openYtfLibrary() {
+  if (Platform.isAndroid || Platform.isLinux) {
+    return ffi.DynamicLibrary.open('libytf_core.so');
+  }
+  if (Platform.isWindows) {
+    for (final name in ['ytf_core.dll', 'libytf_core.dll']) {
+      try {
+        return ffi.DynamicLibrary.open(name);
+      } catch (_) {
+        // Try next candidate.
+      }
+    }
+    return ffi.DynamicLibrary.process();
+  }
+  return ffi.DynamicLibrary.process();
+}
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
 
-  final ytfContext = ytf.ytfContextNew(ffi.nullptr, ffi.nullptr);
+  final ytfCore = ytf_ffi.YtfCore(_openYtfLibrary());
+  final ytfContext = ytfCore.ytfContextNew(ffi.nullptr, ffi.nullptr);
   if (ytfContext == ffi.nullptr) {
     throw FlutterError('Unable to initialize ytf-core context.');
   }
-  runApp(App(ctx: ytfContext));
+  runApp(App(ytf: ytfCore, ctx: ytfContext));
 }
 
 class App extends StatelessWidget {
-  const App({required this.ctx, super.key});
+  const App({required this.ytf, required this.ctx, super.key});
 
-  final ffi.Pointer<ytf.YtfContext> ctx;
+  final ytf_ffi.YtfCore ytf;
+  final ffi.Pointer<ytf_ffi.YtfContext> ctx;
 
   @override
   Widget build(BuildContext context) {
@@ -30,15 +50,16 @@ class App extends StatelessWidget {
         brightness: Brightness.dark,
         useMaterial3: true,
       ),
-      home: AppHome(ctx: ctx),
+      home: AppHome(ytf: ytf, ctx: ctx),
     );
   }
 }
 
 class AppHome extends StatefulWidget {
-  const AppHome({required this.ctx, super.key});
+  const AppHome({required this.ytf, required this.ctx, super.key});
 
-  final ffi.Pointer<ytf.YtfContext> ctx;
+  final ytf_ffi.YtfCore ytf;
+  final ffi.Pointer<ytf_ffi.YtfContext> ctx;
 
   @override
   State<AppHome> createState() => _AppHomeState();
@@ -59,7 +80,11 @@ class _AppHomeState extends State<AppHome> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => SearchResults(ctx: widget.ctx, query: query),
+        builder: (context) => SearchResults(
+          ytf: widget.ytf,
+          ctx: widget.ctx,
+          query: query,
+        ),
       ),
     );
   }
@@ -91,9 +116,15 @@ class _AppHomeState extends State<AppHome> {
 }
 
 class SearchResults extends StatefulWidget {
-  const SearchResults({required this.ctx, required this.query, super.key});
+  const SearchResults({
+    required this.ytf,
+    required this.ctx,
+    required this.query,
+    super.key,
+  });
 
-  final ffi.Pointer<ytf.YtfContext> ctx;
+  final ytf_ffi.YtfCore ytf;
+  final ffi.Pointer<ytf_ffi.YtfContext> ctx;
   final String query;
 
   @override
@@ -106,7 +137,7 @@ class _SearchResultsState extends State<SearchResults> {
   int _page = 1;
   String? _error;
 
-  final Api _api = Api();
+  late final Api _api = Api(widget.ytf);
 
   @override
   void initState() {
@@ -182,6 +213,11 @@ class _SearchResultsState extends State<SearchResults> {
         ),
       );
     }
-    return VideoList(ctx: widget.ctx, videos: _videos, loadMore: _loadMore);
+    return VideoList(
+      ytf: widget.ytf,
+      ctx: widget.ctx,
+      videos: _videos,
+      loadMore: _loadMore,
+    );
   }
 }

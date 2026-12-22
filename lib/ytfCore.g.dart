@@ -4,167 +4,370 @@
 // ignore_for_file: type=lint, unused_import, unused_element, deprecated_member_use_from_same_package
 import 'dart:ffi' as ffi;
 
-@ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Uint8>, ffi.Size)>()
-external void ytfBytesFree(ffi.Pointer<ffi.Uint8> ptrValue, int len);
+class YtfCore {
+  /// Holds the symbol lookup function.
+  final ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName)
+  _lookup;
 
-@ffi.Native<
-  ffi.Pointer<ffi.Char> Function(
-    ffi.Pointer<YtfContext>,
-    ffi.Pointer<ffi.Char>,
-    ffi.Bool,
-    ffi.Pointer<ffi.Pointer<ffi.Char>>,
-  )
->()
-external ffi.Pointer<ffi.Char> ytfChannelMetadata(
-  ffi.Pointer<YtfContext> ctx,
-  ffi.Pointer<ffi.Char> channelId,
-  bool rawUrls,
-  ffi.Pointer<ffi.Pointer<ffi.Char>> outError,
-);
+  /// The symbols are looked up in [dynamicLibrary].
+  YtfCore(ffi.DynamicLibrary dynamicLibrary) : _lookup = dynamicLibrary.lookup;
 
-@ffi.Native<ffi.Void Function(ffi.Pointer<YtfContext>)>()
-external void ytfContextFree(ffi.Pointer<YtfContext> ctx);
+  /// The symbols are looked up with [lookup].
+  YtfCore.fromLookup(
+    ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName) lookup,
+  ) : _lookup = lookup;
 
-@ffi.Native<
-  ffi.Pointer<YtfContext> Function(
-    ffi.Pointer<ffi.Char>,
-    ffi.Pointer<ffi.Pointer<ffi.Char>>,
-  )
->()
-external ffi.Pointer<YtfContext> ytfContextNew(
-  ffi.Pointer<ffi.Char> keyString,
-  ffi.Pointer<ffi.Pointer<ffi.Char>> outError,
-);
+  void ytfBytesFree(ffi.Pointer<ffi.Uint8> ptrValue, int len) {
+    return _ytfBytesFree(ptrValue, len);
+  }
 
-@ffi.Native<
-  ffi.Pointer<ffi.Char> Function(
-    ffi.Pointer<ffi.Char>,
-    ffi.Pointer<ffi.Char>,
-    ffi.Bool,
-    ffi.Pointer<ffi.Pointer<ffi.Char>>,
-  )
->()
-external ffi.Pointer<ffi.Char> ytfCorsTokenNew(
-  ffi.Pointer<ffi.Char> url,
-  ffi.Pointer<ffi.Char> keyString,
-  bool rewriteContent,
-  ffi.Pointer<ffi.Pointer<ffi.Char>> outError,
-);
+  late final _ytfBytesFreePtr =
+      _lookup<
+        ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Uint8>, ffi.Size)>
+      >('ytfBytesFree');
+  late final _ytfBytesFree = _ytfBytesFreePtr
+      .asFunction<void Function(ffi.Pointer<ffi.Uint8>, int)>();
 
-@ffi.Native<
-  ffi.Int32 Function(
-    ffi.Pointer<ffi.Char>,
-    ffi.Pointer<ffi.Char>,
-    ffi.Pointer<ffi.Pointer<ffi.Char>>,
-  )
->()
-external int ytfCorsTokenVerify(
-  ffi.Pointer<ffi.Char> tokenJson,
-  ffi.Pointer<ffi.Char> keyString,
-  ffi.Pointer<ffi.Pointer<ffi.Char>> outError,
-);
+  ffi.Pointer<ffi.Char> ytfChannelMetadata(
+    ffi.Pointer<YtfContext> ctx,
+    ffi.Pointer<ffi.Char> channelId,
+    bool rawUrls,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> outError,
+  ) {
+    return _ytfChannelMetadata(ctx, channelId, rawUrls, outError);
+  }
 
-@ffi.Native<
-  ffi.Pointer<ffi.Char> Function(
-    ffi.Pointer<ffi.Char>,
-    ffi.Bool,
-    ffi.Pointer<ffi.Pointer<ffi.Char>>,
-  )
->()
-external ffi.Pointer<ffi.Char> ytfDefaultChannelAvatarUrl(
-  ffi.Pointer<ffi.Char> keyString,
-  bool raw,
-  ffi.Pointer<ffi.Pointer<ffi.Char>> outError,
-);
+  late final _ytfChannelMetadataPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<YtfContext>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Bool,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('ytfChannelMetadata');
+  late final _ytfChannelMetadata = _ytfChannelMetadataPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<YtfContext>,
+          ffi.Pointer<ffi.Char>,
+          bool,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
 
-@ffi.Native<
-  ffi.Pointer<ffi.Char> Function(
-    ffi.Pointer<ffi.Char>,
-    ffi.Pointer<ffi.Char>,
-    ffi.Bool,
-    ffi.Bool,
-    ffi.Pointer<ffi.Pointer<ffi.Char>>,
-  )
->()
-external ffi.Pointer<ffi.Char> ytfGenerateCorsUrl(
-  ffi.Pointer<ffi.Char> url,
-  ffi.Pointer<ffi.Char> keyString,
-  bool rewriteContent,
-  bool raw,
-  ffi.Pointer<ffi.Pointer<ffi.Char>> outError,
-);
+  void ytfContextFree(ffi.Pointer<YtfContext> ctx) {
+    return _ytfContextFree(ctx);
+  }
 
-@ffi.Native<
-  ffi.Pointer<ffi.Char> Function(
-    ffi.Pointer<YtfContext>,
-    ffi.Pointer<ffi.Char>,
-    ffi.Pointer<ffi.Pointer<ffi.Char>>,
-  )
->()
-external ffi.Pointer<ffi.Char> ytfGetM3u8(
-  ffi.Pointer<YtfContext> ctx,
-  ffi.Pointer<ffi.Char> videoId,
-  ffi.Pointer<ffi.Pointer<ffi.Char>> outError,
-);
+  late final _ytfContextFreePtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<YtfContext>)>>(
+        'ytfContextFree',
+      );
+  late final _ytfContextFree = _ytfContextFreePtr
+      .asFunction<void Function(ffi.Pointer<YtfContext>)>();
 
-@ffi.Native<
-  ffi.Pointer<ffi.Char> Function(
-    ffi.Pointer<YtfContext>,
-    ffi.Pointer<ffi.Char>,
-    ffi.Pointer<ffi.Char>,
-    ffi.Bool,
-    ffi.Pointer<ffi.Pointer<ffi.Char>>,
-  )
->()
-external ffi.Pointer<ffi.Char> ytfGetM3u8Playlist(
-  ffi.Pointer<YtfContext> ctx,
-  ffi.Pointer<ffi.Char> videoId,
-  ffi.Pointer<ffi.Char> baseUrl,
-  bool rawUrls,
-  ffi.Pointer<ffi.Pointer<ffi.Char>> outError,
-);
+  ffi.Pointer<YtfContext> ytfContextNew(
+    ffi.Pointer<ffi.Char> keyString,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> outError,
+  ) {
+    return _ytfContextNew(keyString, outError);
+  }
 
-@ffi.Native<
-  ffi.Pointer<ffi.Uint8> Function(
-    ffi.Pointer<ffi.Uint8>,
-    ffi.Size,
-    ffi.Pointer<ffi.Char>,
-    ffi.Pointer<ffi.Char>,
-    ffi.Pointer<ffi.Size>,
-    ffi.Pointer<ffi.Pointer<ffi.Char>>,
-  )
->()
-external ffi.Pointer<ffi.Uint8> ytfRewriteUrls(
-  ffi.Pointer<ffi.Uint8> input,
-  int inputLen,
-  ffi.Pointer<ffi.Char> baseUrl,
-  ffi.Pointer<ffi.Char> keyString,
-  ffi.Pointer<ffi.Size> outLen,
-  ffi.Pointer<ffi.Pointer<ffi.Char>> outError,
-);
+  late final _ytfContextNewPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<YtfContext> Function(
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('ytfContextNew');
+  late final _ytfContextNew = _ytfContextNewPtr
+      .asFunction<
+        ffi.Pointer<YtfContext> Function(
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
 
-@ffi.Native<
-  ffi.Pointer<ffi.Char> Function(
-    ffi.Pointer<YtfContext>,
-    ffi.Pointer<ffi.Char>,
-    ffi.Uint64,
-    ffi.Bool,
-    ffi.Pointer<ffi.Pointer<ffi.Char>>,
-  )
->()
-external ffi.Pointer<ffi.Char> ytfSearch(
-  ffi.Pointer<YtfContext> ctx,
-  ffi.Pointer<ffi.Char> query,
-  int page,
-  bool rawUrls,
-  ffi.Pointer<ffi.Pointer<ffi.Char>> outError,
-);
+  ffi.Pointer<ffi.Char> ytfCorsTokenNew(
+    ffi.Pointer<ffi.Char> url,
+    ffi.Pointer<ffi.Char> keyString,
+    bool rewriteContent,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> outError,
+  ) {
+    return _ytfCorsTokenNew(url, keyString, rewriteContent, outError);
+  }
 
-@ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>)>()
-external int ytfStatusCodeFromName(ffi.Pointer<ffi.Char> name);
+  late final _ytfCorsTokenNewPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Bool,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('ytfCorsTokenNew');
+  late final _ytfCorsTokenNew = _ytfCorsTokenNewPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          bool,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
 
-@ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Char>)>()
-external void ytfStringFree(ffi.Pointer<ffi.Char> s);
+  int ytfCorsTokenVerify(
+    ffi.Pointer<ffi.Char> tokenJson,
+    ffi.Pointer<ffi.Char> keyString,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> outError,
+  ) {
+    return _ytfCorsTokenVerify(tokenJson, keyString, outError);
+  }
+
+  late final _ytfCorsTokenVerifyPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int32 Function(
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('ytfCorsTokenVerify');
+  late final _ytfCorsTokenVerify = _ytfCorsTokenVerifyPtr
+      .asFunction<
+        int Function(
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  ffi.Pointer<ffi.Char> ytfDefaultChannelAvatarUrl(
+    ffi.Pointer<ffi.Char> keyString,
+    bool raw,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> outError,
+  ) {
+    return _ytfDefaultChannelAvatarUrl(keyString, raw, outError);
+  }
+
+  late final _ytfDefaultChannelAvatarUrlPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<ffi.Char>,
+            ffi.Bool,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('ytfDefaultChannelAvatarUrl');
+  late final _ytfDefaultChannelAvatarUrl = _ytfDefaultChannelAvatarUrlPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Char>,
+          bool,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  ffi.Pointer<ffi.Char> ytfGenerateCorsUrl(
+    ffi.Pointer<ffi.Char> url,
+    ffi.Pointer<ffi.Char> keyString,
+    bool rewriteContent,
+    bool raw,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> outError,
+  ) {
+    return _ytfGenerateCorsUrl(url, keyString, rewriteContent, raw, outError);
+  }
+
+  late final _ytfGenerateCorsUrlPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Bool,
+            ffi.Bool,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('ytfGenerateCorsUrl');
+  late final _ytfGenerateCorsUrl = _ytfGenerateCorsUrlPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          bool,
+          bool,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  ffi.Pointer<ffi.Char> ytfGetM3u8(
+    ffi.Pointer<YtfContext> ctx,
+    ffi.Pointer<ffi.Char> videoId,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> outError,
+  ) {
+    return _ytfGetM3u8(ctx, videoId, outError);
+  }
+
+  late final _ytfGetM3u8Ptr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<YtfContext>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('ytfGetM3u8');
+  late final _ytfGetM3u8 = _ytfGetM3u8Ptr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<YtfContext>,
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  ffi.Pointer<ffi.Char> ytfGetM3u8Playlist(
+    ffi.Pointer<YtfContext> ctx,
+    ffi.Pointer<ffi.Char> videoId,
+    ffi.Pointer<ffi.Char> baseUrl,
+    bool rawUrls,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> outError,
+  ) {
+    return _ytfGetM3u8Playlist(ctx, videoId, baseUrl, rawUrls, outError);
+  }
+
+  late final _ytfGetM3u8PlaylistPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<YtfContext>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Bool,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('ytfGetM3u8Playlist');
+  late final _ytfGetM3u8Playlist = _ytfGetM3u8PlaylistPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<YtfContext>,
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          bool,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  ffi.Pointer<ffi.Uint8> ytfRewriteUrls(
+    ffi.Pointer<ffi.Uint8> input,
+    int inputLen,
+    ffi.Pointer<ffi.Char> baseUrl,
+    ffi.Pointer<ffi.Char> keyString,
+    ffi.Pointer<ffi.Size> outLen,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> outError,
+  ) {
+    return _ytfRewriteUrls(
+      input,
+      inputLen,
+      baseUrl,
+      keyString,
+      outLen,
+      outError,
+    );
+  }
+
+  late final _ytfRewriteUrlsPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Uint8> Function(
+            ffi.Pointer<ffi.Uint8>,
+            ffi.Size,
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Size>,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('ytfRewriteUrls');
+  late final _ytfRewriteUrls = _ytfRewriteUrlsPtr
+      .asFunction<
+        ffi.Pointer<ffi.Uint8> Function(
+          ffi.Pointer<ffi.Uint8>,
+          int,
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Size>,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  ffi.Pointer<ffi.Char> ytfSearch(
+    ffi.Pointer<YtfContext> ctx,
+    ffi.Pointer<ffi.Char> query,
+    int page,
+    bool rawUrls,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> outError,
+  ) {
+    return _ytfSearch(ctx, query, page, rawUrls, outError);
+  }
+
+  late final _ytfSearchPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<YtfContext>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Uint64,
+            ffi.Bool,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('ytfSearch');
+  late final _ytfSearch = _ytfSearchPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<YtfContext>,
+          ffi.Pointer<ffi.Char>,
+          int,
+          bool,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  int ytfStatusCodeFromName(ffi.Pointer<ffi.Char> name) {
+    return _ytfStatusCodeFromName(name);
+  }
+
+  late final _ytfStatusCodeFromNamePtr =
+      _lookup<ffi.NativeFunction<ffi.Int32 Function(ffi.Pointer<ffi.Char>)>>(
+        'ytfStatusCodeFromName',
+      );
+  late final _ytfStatusCodeFromName = _ytfStatusCodeFromNamePtr
+      .asFunction<int Function(ffi.Pointer<ffi.Char>)>();
+
+  void ytfStringFree(ffi.Pointer<ffi.Char> s) {
+    return _ytfStringFree(s);
+  }
+
+  late final _ytfStringFreePtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Char>)>>(
+        'ytfStringFree',
+      );
+  late final _ytfStringFree = _ytfStringFreePtr
+      .asFunction<void Function(ffi.Pointer<ffi.Char>)>();
+}
 
 final class YtfContext extends ffi.Opaque {}
 

@@ -4,21 +4,27 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:ytf_flutter/api.dart';
-import 'package:ytf_flutter/ytfCore.g.dart' as ytf;
+import 'package:ytf_flutter/ytfCore.g.dart' as ytf_ffi;
 import 'dart:ffi' as ffi;
 
 class VideoPlayerScreen extends StatefulWidget {
-  const VideoPlayerScreen({required this.ctx, required this.videoId, super.key});
+  const VideoPlayerScreen({
+    required this.ytf,
+    required this.ctx,
+    required this.videoId,
+    super.key,
+  });
 
+  final ytf_ffi.YtfCore ytf;
   final String videoId;
-  final ffi.Pointer<ytf.YtfContext> ctx;
+  final ffi.Pointer<ytf_ffi.YtfContext> ctx;
 
   @override
   State<VideoPlayerScreen> createState() => _VideoPlayerScreenState();
 }
 
 class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
-  final Api _api = Api();
+  late final Api _api = Api(widget.ytf);
   Player? _player;
   VideoController? _controller;
   File? _playlistFile;

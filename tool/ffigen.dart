@@ -11,6 +11,7 @@ Future<void> main() async {
     // Required. Output path for the generated bindings.
     output: Output(
       dart: DartOutput(path: packageRoot.resolve('lib/ytfCore.g.dart')),
+      style: const DynamicLibraryBindings(wrapperName: 'YtfCore'),
     ),
     input: Input(
       entryPoints: [header],

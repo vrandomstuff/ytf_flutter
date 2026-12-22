@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:ffi' as ffi;
 
 import 'package:ffi/ffi.dart';
-import 'package:ytf_flutter/ytfCore.g.dart' as ytf;
+import 'package:ytf_flutter/ytfCore.g.dart' as ytf_ffi;
 
 class VideoItem {
   final String id;
@@ -34,6 +34,10 @@ class VideoItem {
 }
 
 class Api {
+  Api(this._ytf);
+
+  final ytf_ffi.YtfCore _ytf;
+
   List<VideoItem> _parseVideoList(String jsonString) {
     final parsedList = jsonDecode(jsonString) as List<dynamic>;
     return parsedList
@@ -42,12 +46,12 @@ class Api {
   }
 
   List<VideoItem>? ytSearch(
-    ffi.Pointer<ytf.YtfContext> ctx,
+    ffi.Pointer<ytf_ffi.YtfContext> ctx,
     String query,
     int page,
   ) {
     final queryPtr = query.toNativeUtf8().cast<ffi.Char>();
-    final resultPtr = ytf.ytfSearch(
+    final resultPtr = _ytf.ytfSearch(
       ctx,
       queryPtr,
       page,
@@ -61,17 +65,17 @@ class Api {
     }
 
     final jsonString = resultPtr.cast<Utf8>().toDartString();
-    ytf.ytfStringFree(resultPtr);
+    _ytf.ytfStringFree(resultPtr);
     return _parseVideoList(jsonString);
   }
 
   String? getM3u8Playlist(
-    ffi.Pointer<ytf.YtfContext> ctx,
+    ffi.Pointer<ytf_ffi.YtfContext> ctx,
     String videoId,
   ) {
     final videoIdPtr = videoId.toNativeUtf8().cast<ffi.Char>();
     final baseUrlPtr = ''.toNativeUtf8().cast<ffi.Char>();
-    final resultPtr = ytf.ytfGetM3u8Playlist(
+    final resultPtr = _ytf.ytfGetM3u8Playlist(
       ctx,
       videoIdPtr,
       baseUrlPtr,
@@ -86,7 +90,7 @@ class Api {
     }
 
     final playlist = resultPtr.cast<Utf8>().toDartString();
-    ytf.ytfStringFree(resultPtr);
+    _ytf.ytfStringFree(resultPtr);
     return playlist;
   }
 
