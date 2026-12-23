@@ -9,13 +9,11 @@ import 'dart:ffi' as ffi;
 
 class VideoPlayerScreen extends StatefulWidget {
   const VideoPlayerScreen({
-    required this.ytf,
     required this.ctx,
     required this.videoId,
     super.key,
   });
 
-  final ytf_ffi.YtfCore ytf;
   final String videoId;
   final ffi.Pointer<ytf_ffi.YtfContext> ctx;
 
@@ -24,7 +22,7 @@ class VideoPlayerScreen extends StatefulWidget {
 }
 
 class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
-  late final Api _api = Api(widget.ytf);
+  final Api _api = Api();
   Player? _player;
   VideoController? _controller;
   File? _playlistFile;
@@ -38,7 +36,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
 
   Future<void> _initializeVideoPlayer() async {
     try {
-      final playlist = _api.getM3u8Playlist(widget.ctx, widget.videoId);
+      final playlist = await _api.getM3u8Playlist(widget.ctx, widget.videoId);
       if (playlist == null) {
         if (!mounted) return;
         setState(() {

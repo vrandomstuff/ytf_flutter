@@ -7,13 +7,11 @@ import 'dart:ffi' as ffi;
 
 class VideoEntry extends StatelessWidget {
   const VideoEntry({
-    required this.ytf,
     required this.ctx,
     required this._video,
     super.key,
   });
 
-  final ytf_ffi.YtfCore ytf;
   final VideoItem _video;
   final ffi.Pointer<ytf_ffi.YtfContext> ctx;
   
@@ -22,7 +20,6 @@ class VideoEntry extends StatelessWidget {
       context,
       MaterialPageRoute(
         builder: (context) => VideoPlayerScreen(
-          ytf: ytf,
           ctx: ctx,
           videoId: _video.id,
         ),

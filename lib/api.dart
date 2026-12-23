@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:ffi' as ffi;
+import 'dart:io';
+import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 import 'package:ytf_flutter/ytfCore.g.dart' as ytf_ffi;
@@ -33,65 +35,92 @@ class VideoItem {
   }
 }
 
+ffi.DynamicLibrary openYtfLibrary() {
+  if (Platform.isAndroid || Platform.isLinux) {
+    return ffi.DynamicLibrary.open('libytf_core.so');
+  }
+  if (Platform.isWindows) {
+    for (final name in ['ytf_core.dll', 'libytf_core.dll']) {
+      try {
+        return ffi.DynamicLibrary.open(name);
+      } catch (_) {
+        // Try next candidate.
+      }
+    }
+    return ffi.DynamicLibrary.process();
+  }
+  return ffi.DynamicLibrary.process();
+}
+
 class Api {
-  Api(this._ytf);
+  Api();
 
-  final ytf_ffi.YtfCore _ytf;
-
-  List<VideoItem> _parseVideoList(String jsonString) {
+  static List<VideoItem> _parseVideoList(String jsonString) {
     final parsedList = jsonDecode(jsonString) as List<dynamic>;
     return parsedList
         .map((item) => VideoItem.fromJson(item as Map<String, dynamic>))
         .toList();
   }
 
-  List<VideoItem>? ytSearch(
+  Future<List<VideoItem>?> ytSearch(
     ffi.Pointer<ytf_ffi.YtfContext> ctx,
     String query,
     int page,
-  ) {
-    final queryPtr = query.toNativeUtf8().cast<ffi.Char>();
-    final resultPtr = _ytf.ytfSearch(
-      ctx,
-      queryPtr,
-      page,
-      true,
-      ffi.nullptr,
-    );
-    malloc.free(queryPtr);
+  ) async {
+    final ctxAddress = ctx.address;
+    final jsonString = await Isolate.run(() {
+      final ytfCore = ytf_ffi.YtfCore(openYtfLibrary());
+      final queryPtr = query.toNativeUtf8().cast<ffi.Char>();
+      final resultPtr = ytfCore.ytfSearch(
+        ffi.Pointer<ytf_ffi.YtfContext>.fromAddress(ctxAddress),
+        queryPtr,
+        page,
+        true,
+        ffi.nullptr,
+      );
+      malloc.free(queryPtr);
 
-    if (resultPtr == ffi.nullptr) {
+      if (resultPtr == ffi.nullptr) {
+        return null;
+      }
+
+      final json = resultPtr.cast<Utf8>().toDartString();
+      ytfCore.ytfStringFree(resultPtr);
+      return json;
+    });
+
+    if (jsonString == null) {
       return null;
     }
-
-    final jsonString = resultPtr.cast<Utf8>().toDartString();
-    _ytf.ytfStringFree(resultPtr);
     return _parseVideoList(jsonString);
   }
 
-  String? getM3u8Playlist(
+  Future<String?> getM3u8Playlist(
     ffi.Pointer<ytf_ffi.YtfContext> ctx,
     String videoId,
-  ) {
-    final videoIdPtr = videoId.toNativeUtf8().cast<ffi.Char>();
-    final baseUrlPtr = ''.toNativeUtf8().cast<ffi.Char>();
-    final resultPtr = _ytf.ytfGetM3u8Playlist(
-      ctx,
-      videoIdPtr,
-      baseUrlPtr,
-      true,
-      ffi.nullptr,
-    );
-    malloc.free(videoIdPtr);
-    malloc.free(baseUrlPtr);
+  ) async {
+    final ctxAddress = ctx.address;
+    return Isolate.run(() {
+      final ytfCore = ytf_ffi.YtfCore(openYtfLibrary());
+      final videoIdPtr = videoId.toNativeUtf8().cast<ffi.Char>();
+      final baseUrlPtr = ''.toNativeUtf8().cast<ffi.Char>();
+      final resultPtr = ytfCore.ytfGetM3u8Playlist(
+        ffi.Pointer<ytf_ffi.YtfContext>.fromAddress(ctxAddress),
+        videoIdPtr,
+        baseUrlPtr,
+        true,
+        ffi.nullptr,
+      );
+      malloc.free(videoIdPtr);
+      malloc.free(baseUrlPtr);
 
-    if (resultPtr == ffi.nullptr) {
-      return null;
-    }
+      if (resultPtr == ffi.nullptr) {
+        return null;
+      }
 
-    final playlist = resultPtr.cast<Utf8>().toDartString();
-    _ytf.ytfStringFree(resultPtr);
-    return playlist;
+      final playlist = resultPtr.cast<Utf8>().toDartString();
+      ytfCore.ytfStringFree(resultPtr);
+      return playlist;
+    });
   }
-
 }
