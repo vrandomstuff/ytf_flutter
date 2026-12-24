@@ -58,7 +58,8 @@ Toolchain: Dart `^3.13.5` (Flutter), `media_kit` for playback. CI pins Flutter `
 - `.metadata` marks `lib/main.dart` and `ios/Runner.xcodeproj/project.pbxproj` as `unmanaged_files`.
 
 ## CI
-`.github/workflows/build.yml` (push/PR to `master`, `workflow_dispatch`); no analyze/test step.
+`.github/workflows/android.yml` and `.github/workflows/ios.yml` (push to `master` + `workflow_dispatch`); no analyze/test step.
+- Both workflows only run on manual dispatch, or when a commit in the push contains `[ANDROID]` / `[IOS]` respectively, or `[ALL]` for both (case-insensitive).
 - Checks out submodules (`submodules/ytf-rocket` required) and builds `ytf-core` (`cargo build -p ytf-core --lib --release --target <triple>`) before the Flutter build.
 - Android (ubuntu-latest, `aarch64-linux-android`): sets NDK clang/ar/linker env vars (API 21) from `$ANDROID_NDK_HOME`; copies `libytf_core.so` to `android/app/src/main/jniLibs/arm64-v8a/`; then `flutter build apk --release` -> `build/app/outputs/flutter-apk/app-release.apk`.
 - iOS (macos-latest, `aarch64-apple-ios`): sets `IPHONEOS_DEPLOYMENT_TARGET=18.0` (load-bearing for C deps; see `submodules/ytf-rocket/AGENTS.md`); copies `libytf_core.a` to `ios/ytfcore/`; then `flutter build ios --release --no-codesign`, packaged to `build/ios/ipa/safe_yt.ipa` (artifact name still `safe_yt.ipa`).

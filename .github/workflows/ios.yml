@@ -1,0 +1,79 @@
+name: Build iOS
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build iOS
+    runs-on: macos-latest
+    # Run on manual dispatch, or when any commit in the push mentions [IOS] or [ALL].
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      contains(join(github.event.commits.*.message, ' '), '[IOS]') ||
+      contains(join(github.event.commits.*.message, ' '), '[ALL]')
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: submodules/ytf-rocket
+
+      - name: Build ytf-core
+        working-directory: submodules/ytf-rocket
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+        run: cargo build -p ytf-core --lib --release --target aarch64-apple-ios
+
+      - name: Copy ytf-core
+        shell: bash
+        run: |
+          mkdir -p ios/ytfcore
+          cp submodules/ytf-rocket/target/aarch64-apple-ios/release/libytf_core.a ios/ytfcore/
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.6
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build iOS
+        run: flutter build ios --release --no-codesign
+
+      - name: Package iOS app
+        run: |
+          set -euo pipefail
+          rm -rf build/ios/packaging
+          mkdir -p build/ios/ipa build/ios/packaging
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/ios/iphoneos/Runner.app \
+            build/ios/ipa/Runner.ipa
+          unzip -q build/ios/ipa/Runner.ipa -d build/ios/packaging
+          mkdir build/ios/packaging/Payload
+          mv build/ios/packaging/Runner.app build/ios/packaging/Payload/
+          cd build/ios/packaging
+          ditto -c -k --keepParent Payload ../ipa/safe_yt.ipa
+          rm -f ../ipa/Runner.ipa
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-safe_yt.ipa
+          path: build/ios/ipa/safe_yt.ipa
+          if-no-files-found: error
